@@ -585,12 +585,12 @@ class TrackerCore():
         return CurrentTrackerState(all_items, prog_items, glitches_callback_list, events, event_locations, callback_list, regions, unconnected_entrances, readable_locations, hinted_locations, state, glitches_state)
 
     def write_empty_yaml(self, game, player_name, tempdir):
-        import json
         import os
+        import yaml
         path = os.path.join(tempdir, f'yamlless_yaml.yaml')
         yaml_out = {"name":player_name,"game":game,game:{}}
         with open(path, 'w',encoding="utf-8") as f:
-            f.write(json.dumps(yaml_out))
+            f.write(yaml.safe_dump(yaml_out))
 
     def initalize_tracker_core(self,connected_cls:type[AutoWorld.World],raw_slot_data):
         if getattr(connected_cls, "disable_ut", False):
