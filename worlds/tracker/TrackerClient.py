@@ -2049,16 +2049,21 @@ class TrackerGameContext(CommonContext):
 
 def load_json(pack, path):
     import pkgutil
-    import json
-    return json.loads(pkgutil.get_data(pack, path).decode('utf-8-sig'))
+    from io import StringIO
+    from .jsonc import parse
+    data = pkgutil.get_data(pack, path)
+    if data is None:
+        raise FileNotFoundError(f"{path} didn't give me data")
+    return parse(StringIO(data.decode('utf-8-sig'),newline=None).read(),name=path)
 
 
 def load_json_zip(pack, path):
-    import json
+    from .jsonc import parse
     import zipfile
+    from io import StringIO
     with zipfile.ZipFile(pack) as parentFile:
         with parentFile.open(path) as childFile:
-            return json.loads(childFile.read().decode('utf-8-sig'))
+            return parse(StringIO(childFile.read().decode('utf-8-sig'),newline=None).read(), name=path)
 
 def explain_more(ctx: TrackerGameContext, argument: str):
     if ctx.tracker_core.player_id is None or ctx.tracker_core.multiworld is None:
