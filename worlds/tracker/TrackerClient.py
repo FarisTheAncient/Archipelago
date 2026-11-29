@@ -365,8 +365,6 @@ class TrackerGameContext(CommonContext):
     glitches_callback: Callable[[list[str]], bool] | None = None
     gen_error = None
     output_format = "Both"
-    hide_excluded = False
-    use_split = True
     re_gen_passthrough = None
     local_items: list[NetworkItem] = []
     waiting_on_entrances = False
@@ -768,9 +766,9 @@ class TrackerGameContext(CommonContext):
         current_world = self.tracker_core.get_current_world()
         assert current_world
         hidden_locations = getattr(current_world, "ut_map_page_hidden_locations", {})
-        current_hidden_locs:list[str] = hidden_locations.get(m["name"], [])
-        if self.hide_excluded:
-            current_hidden_locs.extend([loc.name for loc in current_world.get_locations() if loc.address is not None and loc.progress_type == LocationProgressType.EXCLUDED])
+        current_hidden_locs:list[int] = hidden_locations.get(m["name"], [])
+        if self.tracker_core.hide_excluded:
+            current_hidden_locs.extend([loc.address for loc in current_world.get_locations() if loc.address is not None and loc.progress_type == LocationProgressType.EXCLUDED])
         while temp_locs:
             temp_loc = temp_locs.pop()
             if "map_locations" in temp_loc:
@@ -880,7 +878,7 @@ class TrackerGameContext(CommonContext):
                     logger.error("Mixing of entrance and event names, map will refuse to load")
                     return
         self.coord_dict, self.deferred_dict, self.ldeferred_dict = self.map_page_coords_func(coords, dcoords, dlcoords,
-                                                                                             self.use_split, self.ui.loc_size)
+                                                                                             self.tracker_core.use_split, self.ui.loc_size)
         if self.tracker_world.location_setting_key:
             self.update_location_icon_coords()
 
@@ -1814,7 +1812,6 @@ class TrackerGameContext(CommonContext):
 
     def run_generator(self):
         self.tracker_core.run_generator(None, None)
-        self.use_split = self.tracker_core.use_split #fancy hack
 
     def on_package(self, cmd: str, args: dict):
         try:
