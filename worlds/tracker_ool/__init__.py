@@ -29,6 +29,7 @@ def ool_reset(self: "TrackerCommandProcessor"):
     for entrance, rule in original_entrance_rules.items():
         world.get_entrance(entrance).access_rule = rule
     original_entrance_rules = {}
+    self.ctx.updateTracker()
 
 @mark_raw
 def ool_home(self: "TrackerCommandProcessor", argument:str=""):
@@ -65,6 +66,7 @@ def ool_slip_past(self: "TrackerCommandProcessor", argument:str=""):
         if argument not in original_entrance_rules:
             original_entrance_rules[argument] = entrance.access_rule
         entrance.access_rule = Entrance.access_rule #Set to default
+        self.ctx.updateTracker()
 
 register_function("ool_reset", ool_reset)
 register_function("ool_home", ool_home)
