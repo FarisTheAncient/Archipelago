@@ -497,6 +497,11 @@ class TrackerGameContext(CommonContext):
                         status = "passed"
                     else:
                         status = "passable"
+                elif updateTracker_ret.glitches_state and temp_entrance.can_reach(updateTracker_ret.glitches_state):
+                    if temp_entrance.connected_region:
+                        status = "glitched_passed"
+                    else:
+                        status = "glitched_passable"
                 else:
                     status = "impassable"
                 for coord in relevent_coords:
@@ -506,11 +511,18 @@ class TrackerGameContext(CommonContext):
                 relevent_coords = self.ldeferred_dict.get(loc.name,[])
                 if not relevent_coords:
                     continue
+                if not loc.parent_region:
+                    continue #Should never be here?
                 if loc.parent_region.can_reach(updateTracker_ret.state):
                     if loc.can_reach(updateTracker_ret.state):
                         status = "passed"
                     else:
                         status = "passable"
+                elif updateTracker_ret.glitches_state and loc.parent_region.can_reach(updateTracker_ret.glitches_state):
+                    if loc.can_reach(updateTracker_ret.glitches_state):
+                        status = "glitched_passed"
+                    else:
+                        status = "glitched_passable"
                 else:
                     status = "impassable"
                 for coord in relevent_coords:
@@ -1064,10 +1076,16 @@ class TrackerGameContext(CommonContext):
                 path = any(status == "path" for status in entranceDict.values())
                 passable = any(status == "passable" for status in entranceDict.values())
                 impassable = any(status == "impassable" for status in entranceDict.values())
+                g_passable = any(status == "glitched_passable" for status in entranceDict.values())
+                g_impassable = any(status == "glitched_passed" for status in entranceDict.values())
                 if path:
                     self.color = "#"+get_ut_color("hinted") #This shouldn't happen for locations, but entrances will have them
                 elif passable:
                     self.color = "#"+get_ut_color("in_logic")
+                elif g_passable:
+                    self.color = "#"+get_ut_color("hinted_glitched")
+                elif g_impassable:
+                    self.color = "#"+get_ut_color("glitched")
                 elif impassable:
                     self.color = "#"+get_ut_color("out_of_logic")
                 else:
@@ -1085,6 +1103,10 @@ class TrackerGameContext(CommonContext):
                         color = get_ut_color("collected_light")
                     elif status == "passable":
                         color = get_ut_color("in_logic")
+                    elif status == "glitched_passable":
+                        color = get_ut_color("hinted_glitched")
+                    elif status == "glitched_passed":
+                        color = get_ut_color("glitched")
                     poptracker_entrance_mapping: dict[str, str] | None = ctx.tracker_world.poptracker_entrance_mapping
                     if poptracker_entrance_mapping:
                         try:
