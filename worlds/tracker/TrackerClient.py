@@ -2157,6 +2157,9 @@ def explain(ctx: TrackerGameContext, dest_name: str):
             return
         location = ctx.tracker_core.multiworld.get_location(dest_name, ctx.tracker_core.player_id)
         if hasattr(location.access_rule,"explain_json"):
+            if tracker_struct.glitches_state and location.can_reach(tracker_struct.glitches_state) and not location.can_reach(state):
+                state = tracker_struct.glitches_state
+                ctx.print_json([{"type":"text","text":"using "},{"type":"color","color":"yellow","text":"Glitches:"}])
             ctx.print_json(location.access_rule.explain_json(state))
         elif location.access_rule is Location.access_rule:
             logger.info("Location has a default access rule")
@@ -2165,9 +2168,15 @@ def explain(ctx: TrackerGameContext, dest_name: str):
         parent_region = location.parent_region
     elif dest_name in region_names:
         parent_region = ctx.tracker_core.multiworld.get_region(dest_name,ctx.tracker_core.player_id)
+        if tracker_struct.glitches_state and parent_region.can_reach(tracker_struct.glitches_state) and not parent_region.can_reach(state):
+            state = tracker_struct.glitches_state
+            ctx.print_json([{"type":"text","text":"using "},{"type":"color","color":"yellow","text":"Glitches:"}])
     elif dest_name in entrance_names:
         location = ctx.tracker_core.multiworld.get_entrance(dest_name, ctx.tracker_core.player_id)
         if hasattr(location.access_rule,"explain_json"):
+            if tracker_struct.glitches_state and location.can_reach(tracker_struct.glitches_state) and not location.can_reach(state):
+                state = tracker_struct.glitches_state
+                ctx.print_json([{"type":"text","text":"using "},{"type":"color","color":"yellow","text":"Glitches:"}])
             ctx.print_json(location.access_rule.explain_json(state))
         elif location.access_rule is Entrance.access_rule:
             logger.info("Entrance has a default access rule")
