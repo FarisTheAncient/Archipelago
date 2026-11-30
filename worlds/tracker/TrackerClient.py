@@ -1040,8 +1040,10 @@ class TrackerGameContext(CommonContext):
                 return super().on_mouse_pos(window, pos)
 
             def to_window(self, x, y):
-                if self.border_point:
+                if getattr(self,"border_point",None):
                     return self.border_point
+                elif getattr(self,"enter_point",None):
+                    return self.enter_point
                 else:
                     return self.tracker_page.to_window(x,y)
 
