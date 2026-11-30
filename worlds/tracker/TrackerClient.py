@@ -1016,8 +1016,11 @@ class TrackerGameContext(CommonContext):
                 self._tooltip.markup = True
 
             def on_enter(self):
+                from kivy.clock import Clock
                 self._tooltip.text = self.get_text()
-                self.display_tooltip()
+                if getattr(self._tooltip,"parent",None):
+                    self.remove_tooltip()
+                Clock.schedule_once(self.display_tooltip,0)
 
             def on_leave(self):
                 self.animation_tooltip_dismiss()
@@ -1239,7 +1242,10 @@ class TrackerGameContext(CommonContext):
                 return self.grid.to_widget(x,y)
 
             def on_enter(self):
-                self.display_tooltip()
+                from kivy.clock import Clock
+                if getattr(self._tooltip,"parent",None):
+                    self.remove_tooltip()
+                Clock.schedule_once(self.display_tooltip,0)
 
             def on_leave(self):
                 self.animation_tooltip_dismiss()
