@@ -106,6 +106,7 @@ class HKWorld(RandomizerCoreWorld):
     charm_costs: list[int]
     charm_names_and_costs: dict[str, int]
     soul_modes: NearbySoul
+    event_paths: list[str]
 
     # imported class functions
     collect = hk_collect
@@ -124,6 +125,7 @@ class HKWorld(RandomizerCoreWorld):
         self.entrance_by_term = defaultdict(list)
         self.entrance_pairs = {}
         self.entrance_state_modifier_by_term = defaultdict(list)
+        self.event_paths = []
         self.pre_defined_location_costs = {}
 
     # generate_early
@@ -288,6 +290,8 @@ class HKWorld(RandomizerCoreWorld):
         for location, costs in vanilla_location_costs.items():
             if self.options.AddUnshuffledLocations or getattr(self.options, location_to_option[location]):
                 self.get_location(location).costs = costs.copy()
+        # TODO: see if we need to guard against the location not existing(?)
+        self.get_location("Elevator_Pass").costs = {"GEO": 150}
 
         self.get_region("Menu").connect(self.get_region(self.start_location_region))
 
@@ -1167,6 +1171,9 @@ class HKWorld(RandomizerCoreWorld):
             spoiler_handle.write("\n\nTWO WAYS:")
             for src, tgt in two_ways:
                 spoiler_handle.write(f"\n{src} <-> {tgt}")
+        if self.event_paths:
+            spoiler_handle.write(f"\n\n{self.player_name} Event Paths:\n")
+            spoiler_handle.write("\n".join(p for p in self.event_paths))
 
     def extend_hint_information(self, hint_data: dict[int, dict[int, str]]) -> None:
         if not self.entrance_pairs:
@@ -1195,3 +1202,5 @@ class HKWorld(RandomizerCoreWorld):
             if loc.address is not None:
                 # we want spoiler paths to events but not hint text
                 hint_data[self.player][loc.address] = text
+            else:
+                self.event_paths.append(f"%{loc.name}%:\n\t{text}")
