@@ -4,13 +4,43 @@ from BaseClasses import CollectionState, Entrance, Location, Region
 from NetUtils import JSONMessagePart
 
 from .classes import HKClause
+from .options import ShuffleEntrancesMode
+from .parse_data import structure_transition_to_region_map
 
 if TYPE_CHECKING:
     from . import HKWorld
 
+def reconnect_found_entrances(self: "HKWorld", found_key: str, data_storage_value: dict[str, bool]):
+        if not data_storage_value:
+            return
+        for entrance_checked in data_storage_value.keys():
+            entrance = self.get_entrance(entrance_checked)
+            if entrance.connected_region is None:
+                target = self.entrance_pairs[entrance_checked]
+                target_region = self.get_region(structure_transition_to_region_map[target])
+                exits = [entrance for entrance in target_region.entrances if entrance.name == target]
+                if len(exits) > 1:
+                    raise Exception(f"More then one viable for {target}, found {exits}")
+                if len(exits) == 0:
+                    raise Exception(f"Unable to find any exists to match for {target}")
+                exit_name = exits[0].name
+                self._stateless_connect_one_way(entrance, exits[0])
+                if self.options.ShuffleEntrancesMode != ShuffleEntrancesMode.option_decoupled:
+                    reverse_entrance = self.get_entrance(exit_name)
+                    if reverse_entrance.connected_region is None:
+                        assert entrance.parent_region
+                        reverse_exits = [
+                            entrance for entrance in entrance.parent_region.entrances
+                            if entrance.name == entrance_checked
+                            ]
+                        if len(reverse_exits) > 1:
+                            raise Exception(f"More then one viable for {entrance_checked}, found {reverse_exits}")
+                        if len(reverse_exits) == 0:
+                            raise Exception(f"Unable to find any exists to match for {target}")
+                        self._stateless_connect_one_way(reverse_entrance, reverse_exits[0])
 
 def parse_clause(
-        self: "HKWorld", clause: HKClause, parent_region: Region, state: CollectionState
+        self: "HKWorld", clause: HKClause, parent_region: Region | None, state: CollectionState
         ) -> list[JSONMessagePart]:
     l_return: list[JSONMessagePart] = []
     for item, count in clause.hk_item_requirements.items():

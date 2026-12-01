@@ -50,7 +50,7 @@ from .rules import cost_terms
 from .state_mixin import HKLogicMixin as HKLogicMixin
 from .state_mixin import hk_collect, hk_remove
 from .template_world import RandomizerCoreWorld
-from .ut_things import explain_path, explain_rule, explain_spot
+from .ut_things import explain_path, explain_rule, explain_spot, reconnect_found_entrances
 
 logger = logging.getLogger("Hollow Knight")
 
@@ -80,6 +80,7 @@ class HKWorld(RandomizerCoreWorld):
     explain_rule = explain_rule
     explain_spot = explain_spot
     explain_path = explain_path
+    reconnect_found_entrances = reconnect_found_entrances
 
     rc_regions: list[dict[str, Any]] = hk_regions
     rc_locations: list[dict[str, Any]] = hk_locations
@@ -130,7 +131,8 @@ class HKWorld(RandomizerCoreWorld):
 
         options = self.options
 
-        if hasattr(self.multiworld, "re_gen_passthrough") and self.game in self.multiworld.re_gen_passthrough:
+        ut_setup = (hasattr(self.multiworld, "re_gen_passthrough") and self.game in self.multiworld.re_gen_passthrough)
+        if ut_setup:
             slot_data = self.multiworld.re_gen_passthrough[self.game]  # UT slot_data
             remote_options = slot_data["options"]
             for option_name, option_value in remote_options.items():
@@ -142,14 +144,6 @@ class HKWorld(RandomizerCoreWorld):
             self.grub_count = slot_data["grub_count"]
 
             self.entrance_pairs = slot_data["entrance_pairs"]
-        else:
-            charm_costs = options.RandomCharmCosts.get_costs(self.random)
-            self.charm_costs = options.PlandoCharmCosts.get_costs(charm_costs)
-            # defaulting so completion condition isn't incorrect before pre_fill
-            self.grub_count = (
-                46 if options.GrubHuntGoal == GrubHuntGoal.special_range_names["all"]
-                else options.GrubHuntGoal.value
-                )
 
         weights = {
             data.term: getattr(options, f"CostSanity{data.option}Weight").value
@@ -177,6 +171,10 @@ class HKWorld(RandomizerCoreWorld):
             else:
                 self.ranges[term] = mini.value, maxi.value
 
+        if not ut_setup:
+            charm_costs = options.RandomCharmCosts.get_costs(self.random)
+            self.charm_costs = options.PlandoCharmCosts.get_costs(charm_costs)
+
         self.charm_names_and_costs = {name: (self.charm_costs[index] if name != "Void_Heart" else 0)
                                       for name, index in charm_name_to_id.items()}
         self.soul_modes = self.options.EntranceRandoType.soul_mode
@@ -199,6 +197,12 @@ class HKWorld(RandomizerCoreWorld):
                 trando_starts[start_location_key]["granted_transition"]
             ]
             # actually connect it later once we have regions created
+        if not ut_setup:
+            # defaulting so completion condition isn't incorrect before pre_fill
+            self.grub_count = (
+                46 if options.GrubHuntGoal == GrubHuntGoal.special_range_names["all"]
+                else options.GrubHuntGoal.value
+                )
 
         self.grub_player_count = {self.player: self.grub_count}
 
@@ -687,24 +691,23 @@ class HKWorld(RandomizerCoreWorld):
                 rule = self.create_rule(rule_data) if rule_data else None
                 region1.connect(region2, name, rule)
 
-        if (
-            getattr(self.multiworld, "generation_is_fake", False) and
-            getattr(self.multiworld, "enforce_deferred_connections", "off") == "off"  # UT flag
-        ):
-            # In UT generation, we already got connection_pairs from slot_data
-            for source, target in self.entrance_pairs.items():
-                exit_obj = self.get_entrance(source)
-                exit_region = self.get_region(structure_transition_to_region_map[target])
-                exits = [
-                    entrance for entrance in exit_region.entrances
-                    if entrance.name == target and entrance.parent_region is None
-                    ]
-                if len(exits) > 1:
-                    raise Exception(f"More then one viable for {target}, found {exits}")
-                if len(exits) == 0:
-                    raise Exception(f"Unable to find any exists to match for {target}")
-                self._stateless_connect_one_way(exit_obj, exits[0])
-            return
+        if getattr(self.multiworld, "generation_is_fake", False):
+            if getattr(self.multiworld, "enforce_deferred_connections", "off") == "off":  # UT flag
+                # In UT generation, we already got connection_pairs from slot_data
+                # If deferred connections is not off, we need to match them up here
+                for source, target in self.entrance_pairs.items():
+                    exit_obj = self.get_entrance(source)
+                    exit_region = self.get_region(structure_transition_to_region_map[target])
+                    exits = [
+                        entrance for entrance in exit_region.entrances
+                        if entrance.name == target and entrance.parent_region is None
+                        ]
+                    if len(exits) > 1:
+                        raise Exception(f"More then one viable for {target}, found {exits}")
+                    if len(exits) == 0:
+                        raise Exception(f"Unable to find any exists to match for {target}")
+                    self._stateless_connect_one_way(exit_obj, exits[0])
+            return # If we're in UT, even if deferred entrances are disabled we don't need to suffle one ways
 
         if not one_ways:
             return
@@ -713,35 +716,6 @@ class HKWorld(RandomizerCoreWorld):
 
         for entrance, exit in zip(one_ways["OneWayOut"], one_ways["OneWayIn"], strict=True):
             self._stateless_connect_one_way(exit, entrance)
-
-    def reconnect_found_entrances(self, found_key: str, data_storage_value: dict[str, bool]):
-        if not data_storage_value:
-            return
-        for entrance_checked in data_storage_value.keys():
-            entrance = self.get_entrance(entrance_checked)
-            if entrance.connected_region is None:
-                target = self.entrance_pairs[entrance_checked]
-                target_region = self.get_region(structure_transition_to_region_map[target])
-                exits = [entrance for entrance in target_region.entrances if entrance.name == target]
-                if len(exits) > 1:
-                    raise Exception(f"More then one viable for {target}, found {exits}")
-                if len(exits) == 0:
-                    raise Exception(f"Unable to find any exists to match for {target}")
-                exit_name = exits[0].name
-                self._stateless_connect_one_way(entrance, exits[0])
-                if self.options.ShuffleEntrancesMode != ShuffleEntrancesMode.option_decoupled:
-                    reverse_entrance = self.get_entrance(exit_name)
-                    if reverse_entrance.connected_region is None:
-                        assert entrance.parent_region
-                        reverse_exits = [
-                            entrance for entrance in entrance.parent_region.entrances
-                            if entrance.name == entrance_checked
-                            ]
-                        if len(reverse_exits) > 1:
-                            raise Exception(f"More then one viable for {entrance_checked}, found {reverse_exits}")
-                        if len(reverse_exits) == 0:
-                            raise Exception(f"Unable to find any exists to match for {target}")
-                        self._stateless_connect_one_way(reverse_entrance, reverse_exits[0])
 
     def add_all_events(self):
         location_to_region = {loc: reg["name"] for reg in structure_regions for loc in reg["locations"]}
@@ -862,7 +836,6 @@ class HKWorld(RandomizerCoreWorld):
 
         self.handle_starting_inventory()
         self.apply_costsanity()
-        self.sort_shops_by_cost()
 
     def get_item_list(self) -> list[str]:
         junk: set[str] = {"Downslash"}
@@ -1046,20 +1019,6 @@ class HKWorld(RandomizerCoreWorld):
 
                 location.costs = {term: random.randint(*self.ranges[term]) for term in terms}
                 location.sort_costs()
-
-    def sort_shops_by_cost(self):
-        if getattr(self.multiworld, "generation_is_fake", False):
-            return  # In a UT gen we've already placed these where they should go
-        for shop_locations in self.created_multi_locations.values():
-            randomized_locations = [loc for loc in shop_locations if not loc.vanilla]
-            if not randomized_locations:
-                continue
-            prices = sorted(
-                (loc.costs for loc in randomized_locations),
-                key=lambda costs: (len(costs), *costs.values(),)
-            )
-            for loc, costs in zip(randomized_locations, prices, strict=True):
-                loc.costs = costs
 
     @classmethod
     def stage_pre_fill(cls, multiworld: MultiWorld):
