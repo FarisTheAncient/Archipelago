@@ -22,6 +22,22 @@ def peek_reset(self: "TrackerCommandProcessor"):
     peek_stack = [world]
 
 @mark_raw
+def peek_state(self: "TrackerCommandProcessor", argument:str=""):
+    """Look at the current collection state from updateTracker"""
+    if self.ctx.tracker_core.player_id is None:
+        logger.error("World not loaded, please connect")
+        return
+    update_struct = self.ctx.updateTracker()
+    if update_struct.state is None:
+        logger.error("State somehow None, cry about it")
+        return
+    for item, count in update_struct.state.prog_items[self.ctx.tracker_core.player_id].items():
+        if argument and not item.startswith(argument):
+            continue
+        logger.info(f"x{count}   {item}")
+
+
+@mark_raw
 def peek_get_region(self: "TrackerCommandProcessor", argument:str=""):
     """Shortcut to go to a region directly"""
     global peek_stack
@@ -228,3 +244,4 @@ register_function("peek_keys", peek_keys)
 register_function("peek_dir", peek_dir)
 register_function("peek_rule", peek_rule)
 register_function("peek_grule", peek_grule)
+register_function("peek_state", peek_state)
