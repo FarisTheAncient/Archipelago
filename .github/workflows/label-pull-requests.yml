@@ -15,7 +15,7 @@ jobs:
     name: 'Apply content-based labels'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/labeler@v6.0.1
+      - uses: actions/labeler@v7.0.0
         with:
           sync-labels: false
   peer_review:
