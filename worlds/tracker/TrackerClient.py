@@ -986,6 +986,9 @@ class TrackerGameContext(CommonContext):
             pass
 
         class TrackerView(MDRecycleView):
+            from kivymd.effects.stiffscroll import StiffScrollEffect
+            effect_cls = StiffScrollEffect
+
             def __init__(self, **kwargs):
                 super().__init__(**kwargs)
                 self.data = []
