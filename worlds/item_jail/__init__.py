@@ -1,0 +1,140 @@
+from typing import List, Counter
+
+from worlds.AutoWorld import World, WebWorld
+from BaseClasses import Region, Location, Item, ItemClassification, MultiWorld, CollectionState
+from Options import Accessibility, OptionError
+
+from .options import ItemJailOptions, MAX_LOCS
+
+ITEMS = {"Some random junk": 1}
+LOCATIONS = {f"Jailcell {i}":i for i in range(1,MAX_LOCS)}
+
+
+class ItemJailWebworld(WebWorld):
+    theme="ocean"
+
+class ItemJailItem(Item):
+    game = "Item Jail"
+
+class ItemJailLocation(Location):
+    game = "Item Jail"
+
+class ItemJailWorld(World):
+    """
+    A Stupid crime to steal your items for people who hate logic
+    but don't want to do no-logic
+    """
+
+    game = "Item Jail"
+    web = ItemJailWebworld()
+    options_dataclass = ItemJailOptions
+    options: ItemJailOptions
+    location_name_to_id = LOCATIONS
+    item_name_to_id = ITEMS
+    origin_region_name = "Menu"
+
+    def generate_early(self):
+        if self.options.accessibility.value == Accessibility.option_full:
+            self.options.accessibility.value = Accessibility.option_minimal
+
+    def create_regions(self) -> None:
+        menu = Region("Menu",self.player,self.multiworld)
+        jail = Region("Jail",self.player,self.multiworld)
+        if self.options.accessibility == Accessibility.option_full:
+            menu.connect(jail)
+        jail.add_locations({l:i for l, i in LOCATIONS.items() if i <= self.options.number_of_stolen_items.value})
+        self.multiworld.regions.extend([menu,jail])
+        self.multiworld.completion_condition[self.player] = lambda state: True
+
+    def create_items(self) -> None:
+        itempool:list[Item] = []
+        for _ in range(self.options.number_of_stolen_items.value):
+            itempool.append(self.create_item("Some random junk"))
+        self.multiworld.itempool.extend(itempool)
+
+    def create_item(self, name: str) -> ItemJailItem:
+        return ItemJailItem("Some random junk",ItemClassification.filler,1,self.player)
+
+    def get_filler_item_name(self) -> str:
+        return "Some random junk"
+
+    @classmethod
+    def stage_fill_hook(
+            cls, multiworld: MultiWorld,
+            progitempool: List[Item],
+            usefulitempool: List[Item],
+            filleritempool: List[Item],
+            fill_locations: List[Location]
+            ) -> None:
+        jail_worlds: tuple[ItemJailWorld,...] = tuple(world for slot, world in multiworld.worlds.items() if world.game == cls.game and type(world) == ItemJailWorld)
+        minimal_worlds = tuple(world for slot, world in multiworld.worlds.items() if world.options.accessibility == Accessibility.option_minimal and world not in jail_worlds)
+        minimal_names = tuple(world.game for world in minimal_worlds)
+        safe_prog_items = [item for item in progitempool if item.game in minimal_names]
+        multiworld.random.shuffle(safe_prog_items) #Shuffle them to remove any sorting people might have done
+        #It's a copy so it's fine
+
+        def get_partial_state(multiworld:MultiWorld, forbid: Counter[Item]) -> CollectionState:
+            state = CollectionState(multiworld)
+            for item in progitempool:
+                if item not in forbid:
+                    state.collect(item, True)
+                else:
+                    forbid[item] -= 1
+            state.sweep_for_advancements()
+            return state
+
+        total_jailed_items = sum(world.options.number_of_stolen_items.value for world in jail_worlds)
+        jailed_items = []
+
+        for world in jail_worlds:
+            for slot, pool in world.options.white_list.items():
+                if slot in [w.player_name for w in minimal_worlds]:
+                    temp_pool = [i for i in safe_prog_items if multiworld.player_name[i.player] == slot and i.name in pool.keys()]
+                    for item, quant in pool.items():
+                        temp_pool_again = [i for i in temp_pool if i.name == item]
+                        if len(temp_pool_again) > quant:
+                            temp_pool_again = temp_pool_again[:quant]
+                        jailed_items.extend(temp_pool_again)
+                        for i in temp_pool_again:
+                            safe_prog_items.remove(i)
+            for slot, pool in world.options.black_list.items(): #Same thing but we don't add to jailed
+                if slot in [w.player_name for w in minimal_worlds]:
+                    temp_pool = [i for i in safe_prog_items if multiworld.player_name[i.player] == slot and i.name in pool.keys()]
+                    for item, quant in pool.items():
+                        temp_pool_again = [i for i in temp_pool if i.name == item]
+                        if len(temp_pool_again) > quant:
+                            temp_pool_again = temp_pool_again[:quant]
+                        for i in temp_pool_again:
+                            safe_prog_items.remove(i)
+
+        forbid = Counter(jailed_items)
+        state = get_partial_state(multiworld,forbid)
+        if any(not world(state) for slot,world in multiworld.completion_condition.items()):
+            raise OptionError("White list makes the game unbeatable")
+
+        while len(safe_prog_items) > 0 and len(jailed_items) < total_jailed_items:
+            candidate = safe_prog_items.pop()
+            forbid = Counter(jailed_items)
+            forbid[candidate] += 1
+            state = get_partial_state(multiworld,forbid)
+            if all(world(state) for slot,world in multiworld.completion_condition.items()):
+                jailed_items.append(candidate)
+
+
+        empty_locations:List[Location] = []
+        for world in jail_worlds:
+            empty_locations.extend([loc for loc in world.get_locations() if loc.address is not None and loc.item is None])
+
+        for loc in empty_locations:
+            if len(jailed_items) == 0:
+                print("Ended early")
+                return #Quit early
+            item = jailed_items.pop()
+            progitempool.remove(item)
+            fill_locations.remove(loc)
+            loc.place_locked_item(item)
+
+
+
+
+
