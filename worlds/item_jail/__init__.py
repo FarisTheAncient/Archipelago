@@ -67,7 +67,7 @@ class ItemJailWorld(World):
             fill_locations: List[Location]
             ) -> None:
         jail_worlds: tuple[ItemJailWorld,...] = tuple(world for slot, world in multiworld.worlds.items() if world.game == cls.game and type(world) == ItemJailWorld)
-        blacklisted_slots: set[str] = {key for world in jail_worlds for key in world.options.black_list.keys()}
+        blacklisted_slots: set[str] = {key for world in jail_worlds for key, value in world.options.black_list.items() if len(value) == 0}
         minimal_worlds = tuple(world for slot, world in multiworld.worlds.items() if world.options.accessibility == Accessibility.option_minimal and world not in jail_worlds and world.player_name not in blacklisted_slots)
         minimal_players = tuple(world.player for world in minimal_worlds)
         safe_prog_items = [item for item in progitempool if item.player in minimal_players]
