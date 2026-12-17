@@ -67,9 +67,10 @@ class ItemJailWorld(World):
             fill_locations: List[Location]
             ) -> None:
         jail_worlds: tuple[ItemJailWorld,...] = tuple(world for slot, world in multiworld.worlds.items() if world.game == cls.game and type(world) == ItemJailWorld)
-        minimal_worlds = tuple(world for slot, world in multiworld.worlds.items() if world.options.accessibility == Accessibility.option_minimal and world not in jail_worlds)
-        minimal_names = tuple(world.game for world in minimal_worlds)
-        safe_prog_items = [item for item in progitempool if item.game in minimal_names]
+        blacklisted_slots: set[str] = {key for world in jail_worlds for key in world.options.black_list.keys()}
+        minimal_worlds = tuple(world for slot, world in multiworld.worlds.items() if world.options.accessibility == Accessibility.option_minimal and world not in jail_worlds and world.player_name not in blacklisted_slots)
+        minimal_players = tuple(world.player for world in minimal_worlds)
+        safe_prog_items = [item for item in progitempool if item.player in minimal_players]
         multiworld.random.shuffle(safe_prog_items) #Shuffle them to remove any sorting people might have done
         #It's a copy so it's fine
 
@@ -128,13 +129,27 @@ class ItemJailWorld(World):
         for loc in empty_locations:
             if len(jailed_items) == 0:
                 print("Ended early")
-                return #Quit early
+                break #Quit early
             item = jailed_items.pop()
             progitempool.remove(item)
             fill_locations.remove(loc)
             loc.place_locked_item(item)
 
-
+        empty_locations = [loc for loc in empty_locations if loc.item is None]
+        if empty_locations:
+            #Somehow they didn't have enough prog to steal, time to grab useful!
+            extra_targets = tuple(world.player for slot, world in multiworld.worlds.items() if world not in jail_worlds and world not in minimal_worlds and world.player_name not in blacklisted_slots)
+            safe_useful_items = [item for item in usefulitempool if item.player in minimal_players or item.player in extra_targets]
+            multiworld.random.shuffle(safe_useful_items)
+            #Actually safe because useful can't be used for rules! (hopefully)
+            for loc in empty_locations:
+                if len(safe_useful_items) == 0:
+                    print("Ended *really* early")
+                    break
+                item = safe_useful_items.pop()
+                usefulitempool.remove(item)
+                fill_locations.remove(loc)
+                loc.place_locked_item(item)
 
 
 

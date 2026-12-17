@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from schema import Schema, Optional
+from schema import Schema, Optional, Or as schema_or
 
 from Options import PerGameCommonOptions, Range, OptionDict
 
@@ -15,7 +15,7 @@ class NumberOfStolenItems(Range):
 
 class JailLists(OptionDict):
     schema = Schema({
-        Optional(str): dict[str,int]
+        Optional(str): schema_or(dict[str,int],{})
     })
 
 class WhiteList(JailLists):
