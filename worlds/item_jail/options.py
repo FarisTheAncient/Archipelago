@@ -26,17 +26,41 @@ class WhiteList(JailLists):
     display_name = "White List"
 
 class BlackList(JailLists):
-    
     """
     List of Items you *don't want* to be stolen, format is player_name: {Item Name: quantity}
     If the item/player doesn't exist it'll be ignored
     """
     dispaly_name = "Black List"
 
+class RuleLists(OptionDict):
+    schema = Schema({
+        Optional(str): dict[str,dict]
+    })
+
+class EntranceRules(RuleLists):
+    """
+    List of Entrances who's rules you want to override, an empty dict will be replaced with True_
+    format is player_name: { Entrance_name: {rule builder constructor dict}}
+
+    for full docs go to <https://github.com/ArchipelagoMW/Archipelago/blob/main/docs/rule%20builder.md#serialization>
+    """
+    display_name = "Entrance Rules"
+
+class LocationRules(RuleLists):
+    """
+    List of Locations who's rules you want to override, an empty dict will be replaced with True_
+    format is player_name: { Location_name: {rule builder constructor dict}}
+
+    for full docs go to <https://github.com/ArchipelagoMW/Archipelago/blob/main/docs/rule%20builder.md#serialization>
+    """
+    display_name = "Location Rules"
+
 @dataclass
 class ItemJailOptions(PerGameCommonOptions):
     number_of_stolen_items: NumberOfStolenItems
     white_list: WhiteList
     black_list: BlackList
+    entrance_rules: EntranceRules
+    location_rules: LocationRules
 
 

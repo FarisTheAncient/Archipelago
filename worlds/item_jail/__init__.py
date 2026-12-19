@@ -33,6 +33,9 @@ class ItemJailWorld(World):
     item_name_to_id = ITEMS
     origin_region_name = "Menu"
 
+    #UT Compatibility flag :)
+    ut_meta_world = True
+
     def generate_early(self):
         if self.options.accessibility.value == Accessibility.option_full:
             self.options.accessibility.value = Accessibility.option_minimal
@@ -57,6 +60,35 @@ class ItemJailWorld(World):
 
     def get_filler_item_name(self) -> str:
         return "Some random junk"
+
+    @classmethod
+    def stage_generate_basic(cls, multiworld: MultiWorld):
+        from rule_builder.rules import True_
+        jail_worlds: tuple[ItemJailWorld,...] = tuple(world for slot, world in multiworld.worlds.items() if world.game == cls.game and type(world) == ItemJailWorld)
+        reverse_names = {name: slot for slot, name in multiworld.player_name.items()}
+
+        for world in jail_worlds:
+            #Entrances
+            for target, entrances in world.options.entrance_rules.items():
+                if target in reverse_names:
+                    target_world = multiworld.worlds[reverse_names[target]]
+                    for entrance, rule in entrances.items():
+                        if entrance in multiworld.regions.entrance_cache[reverse_names[target]]:
+                            if rule: #check if it's an empty dict
+                                target_world.set_rule(target_world.get_entrance(entrance),target_world.rule_from_dict(rule))
+                            else:
+                                target_world.set_rule(target_world.get_entrance(entrance),True_())
+            #Locations
+            for target, locations in world.options.location_rules.items():
+                if target in reverse_names:
+                    target_world = multiworld.worlds[reverse_names[target]]
+                    for location, rule in locations.items():
+                        if location in multiworld.regions.location_cache[reverse_names[target]]:
+                            if rule: #check if it's an empty dict
+                                target_world.set_rule(target_world.get_location(location),target_world.rule_from_dict(rule))
+                            else:
+                                target_world.set_rule(target_world.get_location(location),True_())
+
 
     @classmethod
     def stage_fill_hook(
