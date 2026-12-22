@@ -106,13 +106,13 @@ class OSRSWorld(World):
         #UT specific override, if we are in normal gen, resolve starting area, we will get it from slot_data in UT
         if not getattr(self.multiworld, "generation_is_fake", False):
             if starting_area.value == StartingArea.option_any_bank:
-                self.starting_area_item = rnd.choice(list(starting_area_dict.values()))
+                self.starting_area_item = str(rnd.choice(list(starting_area_dict.values())))
             elif starting_area.value == StartingArea.option_no_bank:
-                self.starting_area_item = rnd.choice(list(non_starting_area_dict.values()))
+                self.starting_area_item = str(rnd.choice(list(non_starting_area_dict.values())))
             elif starting_area.value == StartingArea.option_chunksanity:
-                self.starting_area_item = rnd.choice(chunksanity_starting_chunks)
+                self.starting_area_item = str(rnd.choice(chunksanity_starting_chunks))
             else:
-                self.starting_area_item = all_starting_area_dict[starting_area.value]
+                self.starting_area_item = str(all_starting_area_dict[starting_area.value])
 
             # Set Starting Chunk
             self.multiworld.push_precollected(self.create_item(self.starting_area_item))
@@ -428,9 +428,9 @@ class OSRSWorld(World):
         if self.options.enable_duds:
             return self.random.choice([item.name for item in item_rows if item.progression == ItemClassification.filler])
         else:
-            return self.random.choice([ItemNames.Progressive_Weapons, ItemNames.Progressive_Magic,
+            return str(self.random.choice([ItemNames.Progressive_Weapons, ItemNames.Progressive_Magic,
                                        ItemNames.Progressive_Range_Weapon, ItemNames.Progressive_Armor,
-                                       ItemNames.Progressive_Range_Armor, ItemNames.Progressive_Tools])
+                                       ItemNames.Progressive_Range_Armor, ItemNames.Progressive_Tools]))
 
     def explain_rule(self, dest_name:str, state:CollectionState ):
         """
@@ -563,21 +563,21 @@ class OSRSWorld(World):
                             "Below_Ice_Mountain", "Ides_of_Milk"]
 
         for quest_attr_name in quest_attr_names:
-            qp_loc_name = getattr(LocationNames, f"QP_{quest_attr_name}")
+            qp_loc_name = str(getattr(LocationNames, f"QP_{quest_attr_name}"))
             qp_loc = self.location_name_to_data.get(qp_loc_name)
 
-            q_loc_name = getattr(LocationNames, f"Q_{quest_attr_name}")
+            q_loc_name = str(getattr(LocationNames, f"Q_{quest_attr_name}"))
             q_loc = self.location_name_to_data.get(q_loc_name)
 
             # Checks to make sure the task is actually in the list before trying to create its rules
             if qp_loc and q_loc:
                 # Create the QP Event Item
-                item_name = getattr(ItemNames, f"QP_{quest_attr_name}")
+                item_name = str(getattr(ItemNames, f"QP_{quest_attr_name}"))
                 qp_loc.place_locked_item(self.create_event(item_name))
 
                 # If a quest is excluded, don't actually consider it for quest point progression
                 if q_loc_name not in self.options.exclude_locations:
-                    self.available_QP_locations.append(str(item_name))
+                    self.available_QP_locations.append(item_name)
 
                 # Set the access rule for the QP Location
                 self.set_rule(qp_loc, CanReachLocation(q_loc.name))

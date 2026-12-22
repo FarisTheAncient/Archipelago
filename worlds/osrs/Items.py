@@ -14,7 +14,7 @@ class OSRSItem(Item):
     game: str = "Old School Runescape"
 
 
-QP_Items: typing.List[str] = [
+QP_Items: typing.List[ItemNames] = [
     ItemNames.QP_Cooks_Assistant,
     ItemNames.QP_Demon_Slayer,
     ItemNames.QP_Restless_Ghost,
@@ -39,7 +39,7 @@ QP_Items: typing.List[str] = [
     ItemNames.QP_Ides_of_Milk
 ]
 
-starting_area_dict: typing.Dict[int, str] = {
+starting_area_dict: typing.Dict[int, ItemNames] = {
     0: ItemNames.Lumbridge,
     1: ItemNames.Al_Kharid,
     2: ItemNames.Central_Varrock,
@@ -50,7 +50,7 @@ starting_area_dict: typing.Dict[int, str] = {
     7: ItemNames.Wilderness,
 }
 
-chunksanity_starting_chunks: typing.List[str] = [
+chunksanity_starting_chunks: typing.List[ItemNames] = [
     ItemNames.Lumbridge,
     ItemNames.Lumbridge_Swamp,
     ItemNames.Lumbridge_Farms,
@@ -80,9 +80,9 @@ chunksanity_starting_chunks: typing.List[str] = [
 ]
 
 # Have to skip three names for any bank, no bank, and chunksanity
-non_starting_area_dict: typing.Dict[int, str] = { idx + 3 + len(starting_area_dict) : name for idx,name in enumerate(chunksanity_starting_chunks) if name not in starting_area_dict.values()}
+non_starting_area_dict: typing.Dict[int, ItemNames] = { idx + 3 + len(starting_area_dict) : name for idx,name in enumerate(chunksanity_starting_chunks) if name not in starting_area_dict.values()}
 
-all_starting_area_dict: typing.Dict[int, str] = starting_area_dict|non_starting_area_dict
+all_starting_area_dict: typing.Dict[int, ItemNames] = starting_area_dict|non_starting_area_dict
 
 # Some starting areas contain multiple regions, so if that area is rolled for Chunksanity, we need to map it to one
 chunksanity_special_region_names: typing.Dict[str, str] = {
