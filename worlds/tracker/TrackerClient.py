@@ -2162,21 +2162,33 @@ def explain(ctx: TrackerGameContext, dest_name: str):
     dest_name = result
     parent_region = None
     location = None
+    fallthrough = False
     if dest_name in location_names:
         if dest_name in current_world.location_name_to_id and current_world.location_name_to_id[dest_name] not in ctx.server_locations:
             logger.error("Location not found")
             return
         location = ctx.tracker_core.multiworld.get_location(dest_name, ctx.tracker_core.player_id)
-        if hasattr(location.access_rule,"explain_json"):
-            if tracker_struct.glitches_state and location.can_reach(tracker_struct.glitches_state) and not location.can_reach(state):
-                state = tracker_struct.glitches_state
-                ctx.print_json([{"type":"text","text":"using "},{"type":"color","color":"yellow","text":"Glitches:"}])
-            ctx.print_json(location.access_rule.explain_json(state))
-        elif location.access_rule is Location.access_rule:
-            logger.info("Location has a default access rule")
-        else:
-            logger.info("Location doesn't have a rule that supports explanation")
-        parent_region = location.parent_region
+        if tracker_struct.glitches_state and location.can_reach(tracker_struct.glitches_state) and not location.can_reach(state):
+            state = tracker_struct.glitches_state
+            ctx.print_json([{"type":"text","text":"using "},{"type":"color","color":"yellow","text":"Glitches:"}])
+        if hasattr(current_world, "explain_spot"): # get_logical_path location override
+            returned_json = current_world.explain_spot(location,state)
+            if returned_json:
+                if isinstance(returned_json,list) and not isinstance(returned_json[0],list):
+                    ctx.print_json(returned_json)
+                else:
+                    for message in returned_json:
+                        ctx.print_json(message)
+                parent_region = location.parent_region
+                fallthrough = True
+        if not fallthrough:
+            if hasattr(location.access_rule,"explain_json"):
+                ctx.print_json(location.access_rule.explain_json(state))
+            elif location.access_rule is Location.access_rule:
+                logger.info("Location has a default access rule")
+            else:
+                logger.info("Location doesn't have a rule that supports explanation")
+            parent_region = location.parent_region
     elif dest_name in region_names:
         parent_region = ctx.tracker_core.multiworld.get_region(dest_name,ctx.tracker_core.player_id)
         if tracker_struct.glitches_state and parent_region.can_reach(tracker_struct.glitches_state) and not parent_region.can_reach(state):
@@ -2184,16 +2196,27 @@ def explain(ctx: TrackerGameContext, dest_name: str):
             ctx.print_json([{"type":"text","text":"using "},{"type":"color","color":"yellow","text":"Glitches:"}])
     elif dest_name in entrance_names:
         location = ctx.tracker_core.multiworld.get_entrance(dest_name, ctx.tracker_core.player_id)
-        if hasattr(location.access_rule,"explain_json"):
-            if tracker_struct.glitches_state and location.can_reach(tracker_struct.glitches_state) and not location.can_reach(state):
-                state = tracker_struct.glitches_state
-                ctx.print_json([{"type":"text","text":"using "},{"type":"color","color":"yellow","text":"Glitches:"}])
-            ctx.print_json(location.access_rule.explain_json(state))
-        elif location.access_rule is Entrance.access_rule:
-            logger.info("Entrance has a default access rule")
-        else:
-            logger.info("Entrance doesn't have a rule that supports explanation")
-        parent_region = location.parent_region
+        if tracker_struct.glitches_state and location.can_reach(tracker_struct.glitches_state) and not location.can_reach(state):
+            state = tracker_struct.glitches_state
+            ctx.print_json([{"type":"text","text":"using "},{"type":"color","color":"yellow","text":"Glitches:"}])
+        if hasattr(current_world, "explain_path"):
+            returned_json = current_world.explain_path(location,state)
+            if returned_json:
+                if isinstance(returned_json,list) and not isinstance(returned_json[0],list):
+                    ctx.print_json(returned_json)
+                else:
+                    for message in returned_json:
+                        ctx.print_json(message)
+                parent_region = location.parent_region
+                fallthrough = True
+        if not fallthrough:
+            if hasattr(location.access_rule,"explain_json"):
+                ctx.print_json(location.access_rule.explain_json(state))
+            elif location.access_rule is Entrance.access_rule:
+                logger.info("Entrance has a default access rule")
+            else:
+                logger.info("Entrance doesn't have a rule that supports explanation")
+            parent_region = location.parent_region
     else:
         logger.error(response)
         return
@@ -2203,11 +2226,25 @@ def explain(ctx: TrackerGameContext, dest_name: str):
         for entrance in parent_region.entrances:
             if entrance.parent_region:
                 if hasattr(entrance.access_rule,"explain_json"):
-                    returned_json:list[JSONMessagePart] = [{"type":"text","text":f"{entrance.parent_region.name} ({entrance.parent_region.can_reach(state)}): {entrance.name} : "}]
+                    returned_json:list[JSONMessagePart] = [
+                        {"type":"color","text":f"{entrance.parent_region.name} ","color":"yellow"},
+                        {"type":"color","text":f"({entrance.parent_region.can_reach(state)})","color":("green" if entrance.parent_region.can_reach(state) else "red")},
+                        {"type":"text","text": f" via "},
+                        {"type":"color","text": entrance.name, "color":"blue"},
+                        {"type":"color","text":f" ({entrance.access_rule(state)})","color":("green" if entrance.access_rule(state) else "red")},
+                        {"type":"text","text":" : "}
+                    ]
                     returned_json.extend(entrance.access_rule.explain_json(state))
                     ctx.print_json(returned_json)
                 else:
-                    ctx.print_json([{"type":"text","text":f"{entrance.parent_region.name} ({entrance.parent_region.can_reach(state)}): {entrance.name} : {entrance.access_rule(state)}"}])
+                    ctx.print_json([
+                        {"type":"color","text":f"{entrance.parent_region.name} ","color":"yellow"},
+                        {"type":"color","text":f"({entrance.parent_region.can_reach(state)})","color":("green" if entrance.parent_region.can_reach(state) else "red")},
+                        {"type":"text","text": f" via "},
+                        {"type":"color","text": entrance.name, "color":"blue"},
+                        {"type":"text","text":" : "},
+                        {"type":"color","text":f" ({entrance.access_rule(state)})","color":("green" if entrance.access_rule(state) else "red")}
+                    ])
 
 
 def get_logical_path(ctx: TrackerGameContext, dest_name: str):
