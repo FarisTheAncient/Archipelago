@@ -86,11 +86,11 @@ class Hook(BaseHook):
                     else:
                         missed_locations.append(in_logic_location)
                 if len(current_sphere) > 0:
-                    print(f"Locations `{','.join(current_sphere.keys())}` were in server logic but not expected in UT")
+                    print(f"Locations in server logic but not expected in UT `{','.join(current_sphere.keys())}`")
                     print(f"UT logic sphere `{','.join(update_ret.in_logic_locations)}`")
                     print(f"Locations that weren't created in UT = [{','.join([loc for loc in current_sphere if loc not in self.ut_core.multiworld.regions.location_cache[self.ut_core.player_id]])}]")
                 if len(missed_locations) > 0:
-                    print(f"Locations {','.join(missed_locations)} were expected to be in logic but weren't")
+                    print(f"Locations in UT logic but weren't in server sphere `{','.join(missed_locations)}`")
                     print(f"Server logic sphere `{','.join([location.name for location in sphere if location.address is not None])}`")
                 if len(current_sphere)>0 or len(missed_locations)>0:
                     print(f"After sphere #{sphere_number}")
