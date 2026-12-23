@@ -1,4 +1,4 @@
-from BaseClasses import CollectionState
+from BaseClasses import CollectionState, ItemClassification
 from collections import defaultdict, Counter
 from typing import Callable, TYPE_CHECKING
 import logging
@@ -10,7 +10,7 @@ ADDONS_ERRORS:list[str] = []
 
 from Utils import tuplize_version
 
-UT_ADDONS_VERSION = "v0.1.4"
+UT_ADDONS_VERSION = "v0.1.5"
 
 UT_ADDONS_TUPLE = tuplize_version(UT_ADDONS_VERSION[1:].split("-",1)[0])
 
@@ -148,7 +148,63 @@ def locations_in_logic(self: "TrackerCommandProcessor", filter_text: str = ""):
         if filter_text in location:
             logger.info(location)
 
+@mark_raw
+def unpassable_entrances(self: "TrackerCommandProcessor", item_name: str = ""):
+    """
+    Print the list of all entrances that can be reached but not passed with all_state minus a given item
+    give an empty item name to use the manually collected item list
+    """
+    multiworld = self.ctx.tracker_core.multiworld
+    current_world = self.ctx.tracker_core.get_current_world()
+    if not multiworld or not current_world:
+        logger.error("Need to be logged to a slot")
+        return
+    removed_items = [item_name]
+    if not item_name:
+        removed_items = self.ctx.tracker_core.manual_items
+    state = CollectionState(multiworld,True) #Just blindly allow deferred lol
+    itempool = [item for item in multiworld.itempool if item.player == current_world.player and ItemClassification.progression & item.flags]
+    if not any([item for item in itempool if item.name in removed_items]):
+        # not efficient at all but fuck it, this is addons
+        logger.warning(f"Item {item_name} not found in local itempool")
+        return
+    for item in itempool:
+        if item.name in removed_items:
+            continue
+        state.collect(item,True)
+    state.sweep_for_advancements()
+    relevent_entrances = [entrance.name for entrance in multiworld.regions.entrance_cache[current_world.player].values() if entrance.parent_region and entrance.parent_region.can_reach(state) and not entrance.access_rule(state)]
+    for name in relevent_entrances:
+        logger.info(name) #give them each their own line to make copying for explain easier
 
+@mark_raw
+def unsendable_locations(self: "TrackerCommandProcessor", item_name: str = ""):
+    """
+    Print the list of all locations that can be reached but aren't in logic with all_state minus a given item
+    give an empty item name to use the manually collected item list
+    """
+    multiworld = self.ctx.tracker_core.multiworld
+    current_world = self.ctx.tracker_core.get_current_world()
+    if not multiworld or not current_world:
+        logger.error("Need to be logged to a slot")
+        return
+    removed_items = [item_name]
+    if not item_name:
+        removed_items = self.ctx.tracker_core.manual_items
+    state = CollectionState(multiworld,True) #Just blindly allow deferred lol
+    itempool = [item for item in multiworld.itempool if item.player == current_world.player and ItemClassification.progression & item.flags]
+    if not any([item for item in itempool if item.name in removed_items]):
+        # not efficient at all but fuck it, this is addons
+        logger.warning(f"Item {item_name} not found in local itempool")
+        return
+    for item in itempool:
+        if item.name in removed_items:
+            continue
+        state.collect(item,True)
+    state.sweep_for_advancements()
+    relevent_location = [location.name for location in multiworld.regions.location_cache[current_world.player].values() if location.parent_region and location.parent_region.can_reach(state) and not location.access_rule(state)]
+    for name in relevent_location:
+        logger.info(name) #give them each their own line to make copying for explain easier
 
 
 register_function("next_progression", next_progression)
@@ -158,3 +214,5 @@ register_function("nearest_locations", nearest_location)
 register_function("get_regions", get_regions)
 register_function("manually_collects", manually_collects)
 register_function("locations_in_logic", locations_in_logic)
+register_function("unpassable_entrances", unpassable_entrances)
+register_function("unsendable_locations", unsendable_locations)
