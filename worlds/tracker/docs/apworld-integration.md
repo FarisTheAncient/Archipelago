@@ -105,7 +105,10 @@ During the regeneration, you can access the slot data via `re_gen_passthrough` o
             for key, value in slot_options.items():
                 opt: Optional[Option] = getattr(self.options, key, None)
                 if opt is not None:
-                    # You can also set .value directly but that won't work if you have OptionSets
+                    # Potential easy mistake when setting options by iterating over slot data "blindly" like this
+                    # Simply setting .value would fail for OptionSets, since those have to be serialized to a list instead of a set.
+                    # Using set_attr() and from_any() like this will work generically for any option type.
+                    # If you're setting the options explictly you can just set the .value by casting the data from slot data to a set 
                     setattr(self.options, key, opt.from_any(value))
 ```
 
