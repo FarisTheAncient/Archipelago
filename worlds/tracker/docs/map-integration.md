@@ -331,6 +331,10 @@ The coordinates returned are relative to the map page itself. The icon path to b
 
 If either the x or y coord is returned as negative, or if the function returns None, the icon will be hidden.
 
+### Location icon size
+
+By default the location icon uses the same size as the regular location squares, but this can be overriden on a map-by-map basis by setting a `location_icon_size` key on the maps.json object for that map
+
 ## Item tracker
 
 Similar to PopTracker, UT also allows you to show which items you can collect and have collected as a grid of icons either next to the map and/or in its own item tab.
