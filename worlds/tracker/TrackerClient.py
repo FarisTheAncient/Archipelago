@@ -893,6 +893,8 @@ class TrackerGameContext(CommonContext):
                                                                                              self.tracker_core.use_split, self.ui.loc_size)
         if self.tracker_world.location_setting_key:
             self.update_location_icon_coords()
+        if self.map_page:
+            self.map_page.recenter_view()
 
     def clear_page(self):
         if self.tracker_page is not None:
@@ -1567,6 +1569,11 @@ class TrackerGameContext(CommonContext):
                     self.init_grid("item_tracker_right", ctx.tracker_world.map_page_item_layouts_right, ctx, items)
                 if (ctx.tracker_world.map_page_item_layouts_bottom and len(ctx.tracker_world.map_page_item_layouts_bottom) > 0):
                     self.init_grid("item_tracker_bottom", ctx.tracker_world.map_page_item_layouts_bottom, ctx, items, False)
+
+            def recenter_view(self):
+                if hasattr(self,"ids") and "tracker_map_container" in self.ids:
+                    self.ids["tracker_map_container"].recenter_view() #This should work
+
 
         try:
             tracker = TrackerLayout(orientation="vertical")
