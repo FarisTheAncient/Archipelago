@@ -227,8 +227,10 @@ def main(args, seed=None, baked_server_options: dict[str, object] | None = None)
             logger.info('Calculating playthrough.')
             multiworld.spoiler.create_playthrough(create_paths=args.spoiler > 2)
 
-        multiworld.spoiler.to_file(output_path('%s_Spoiler.txt' % outfilebase))
+        spoiler_path = output_path('%s_Spoiler.txt' % outfilebase)
+        multiworld.spoiler.to_file(spoiler_path)
         logger.info('Done. Skipped multidata modification. Total time: %s', time.perf_counter() - start)
+        logger.info(f"Spoiler log written to {spoiler_path}")
         return multiworld
 
     output = tempfile.TemporaryDirectory()
